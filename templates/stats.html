@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% block title %}Статистика — Tracker{% endblock %}
+{% block content %}
+
+<div style="margin-bottom: 2rem;">
+    <h1 style="font-size: 1.75rem; font-weight: 800; color: var(--txt);">Статистика</h1>
+    <p style="color: var(--txt3); font-size: 0.875rem; margin-top: 4px; font-family: 'DM Mono', monospace;">strategy ·
+        proxy · template method</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% for category, message in messages %}
+<div class="alert alert-{{ category if category != 'error' else 'danger' }}">
+    {{ message }}
+    <button class="alert-close" type="button">×</button>
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+<div class="layout">
+
+    <!-- ── ЛЕВАЯ КОЛОНКА ── -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+
+        <!-- История -->
+        <div class="card">
+            <p class="section-title">История активности</p>
+            <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                {% for day in history %}
+                <div title="{{ 'Выполнено' if day else 'Пропущено' }}" style="width: 28px; height: 28px; border-radius: 6px; cursor: default;
+                            background: {{ 'rgba(200,240,74,0.25)' if day else 'var(--bg3)' }};
+                            border: 1px solid {{ 'rgba(200,240,74,0.45)' if day else 'var(--border)' }};
+                            display: flex; align-items: center; justify-content: center;
+                            font-size: 11px; color: {{ 'var(--accent)' if day else 'var(--txt3)' }};">
+                    {{ '✓' if day else '·' }}
+                </div>
+                {% endfor %}
+            </div>
+            <p style="margin-top: 10px; font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--txt3);">
+                {{ history | selectattr('__eq__', 'equalto', true) | list | length if false else history | string }}
+            </p>
+            <p style="margin-top: 6px; font-size: 0.78rem; color: var(--txt3);">
+                <code>{{ history }}</code>
+            </p>
+        </div>
+
+        <!-- Расчёт прогресса -->
+        <div class="card">
+            <p class="section-title">Расчёт прогресса</p>
+            <p style="font-size: 0.82rem; color: var(--txt2); margin-bottom: 1.25rem; line-height: 1.6;">
+                Выберите алгоритм паттерна <code>Strategy</code> для анализа истории.
+            </p>
+            <form action="{{ url_for('stats.calculate') }}" method="POST">
+                <div class="form-group">
+                    <label for="strategy_type">Алгоритм</label>
+                    <select id="strategy_type" name="strategy_type" required>
+                        <option value="percent">В процентах (PercentageStrategy)</option>
+                        <option value="streak">Текущий стрик (StreakStrategy)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Рассчитать</button>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- ── ПРАВАЯ КОЛОНКА ── -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+
+        <!-- Метрики -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+            <div
+                style="background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center;">
+                <p
+                    style="font-size: 0.7rem; color: var(--txt3); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; margin-bottom: 6px;">
+                    Всего</p>
+                <p style="font-size: 1.75rem; font-weight: 800; color: var(--txt);">{{ history|length }}</p>
+            </div>
+            <div
+                style="background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center;">
+                <p
+                    style="font-size: 0.7rem; color: var(--txt3); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; margin-bottom: 6px;">
+                    Выполнено</p>
+                <p style="font-size: 1.75rem; font-weight: 800; color: var(--accent);">
+                    {% set done = namespace(count=0) %}
+                    {% for d in history %}{% if d %}{% set done.count = done.count + 1 %}{% endif %}{% endfor %}
+                    {{ done.count }}
+                </p>
+            </div>
+            <div
+                style="background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center;">
+                <p
+                    style="font-size: 0.7rem; color: var(--txt3); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; margin-bottom: 6px;">
+                    Пропущено</p>
+                <p style="font-size: 1.75rem; font-weight: 800; color: var(--danger);">
+                    {% set skip = namespace(count=0) %}
+                    {% for d in history %}{% if not d %}{% set skip.count = skip.count + 1 %}{% endif %}{% endfor %}
+                    {{ skip.count }}
+                </p>
+            </div>
+        </div>
+
+        <!-- Визуализация истории -->
+        <div class="card">
+            <p class="section-title">Активность по дням</p>
+            <div style="display: flex; align-items: flex-end; gap: 6px; height: 80px; padding-top: 8px;">
+                {% for day in history %}
+                <div style="flex: 1; border-radius: 5px 5px 0 0;
+                            background: {{ 'var(--accent)' if day else 'var(--bg3)' }};
+                            height: {{ '100%' if day else '30%' }};
+                            min-width: 0;
+                            transition: height 0.3s;">
+                </div>
+                {% endfor %}
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 5px;">
+                {% for day in history %}
+                <div
+                    style="flex: 1; text-align: center; font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--txt3);">
+                    {{ loop.index }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <p class="section-title">Статистика по элементам</p>
+            <p style="font-size: 0.78rem; color: var(--txt2); margin-bottom: 1rem; line-height: 1.6;">
+                Паттерн <code>Proxy</code>: первый запрос идёт в <code>RealStatsService</code>,
+                повторный — возвращается из кэша без вычислений.
+            </p>
+        
+            {% if items %}
+                {% for item in items %}
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <span style="font-size: 0.85rem; color: var(--txt2);">{{ item.get_name() }}</span>
+                        <span style="font-family: 'DM Mono', monospace; font-size: 0.8rem; color: var(--accent);">
+                            {{ stats_per_item[item.get_id()] }}%
+                        </span>
+                    </div>
+                    <div style="height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden;">
+                        <div style="height: 100%;
+                                    width: {{ stats_per_item[item.get_id()] }}%;
+                                    background: var(--accent);
+                                    border-radius: 2px;">
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="font-size: 0.82rem; color: var(--txt3);">Нет элементов для отображения.</p>
+            {% endif %}
+        </div>
+
+        <!-- Экспорт -->
+        <div class="card">
+            <p class="section-title">Экспорт отчёта</p>
+            <p style="font-size: 0.82rem; color: var(--txt2); margin-bottom: 1.25rem; line-height: 1.6;">
+                Паттерн <code>Template Method</code>: шаблон генерации общий, формат — переопределяется подклассом.
+            </p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a href="{{ url_for('stats.export', format='csv') }}" class="btn btn-outline"
+                    style="flex: 1; min-width: 120px;">
+                    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="1" width="11" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                        <line x1="5" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                        <line x1="5" y1="7.5" x2="10" y2="7.5" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                        <line x1="5" y1="10" x2="8" y2="10" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                    </svg>
+                    CSV
+                </a>
+                <a href="{{ url_for('stats.export', format='pdf') }}" class="btn btn-outline"
+                    style="flex: 1; min-width: 120px; color: var(--danger); border-color: rgba(255,94,108,0.25);">
+                    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="1" width="11" height="13" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+                        <line x1="5" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                        <line x1="5" y1="7.5" x2="10" y2="7.5" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                        <line x1="5" y1="10" x2="8" y2="10" stroke="currentColor" stroke-width="1.2"
+                            stroke-linecap="round" />
+                    </svg>
+                    PDF
+                </a>
+            </div>
+        </div>
+
+        <!-- Паттерн Proxy -->
+        <div class="card" style="border-color: rgba(79,168,255,0.2);">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.75rem;">
+                <span class="badge"
+                    style="background: rgba(79,168,255,0.1); color: var(--info); font-size: 0.7rem;">PROXY</span>
+                <p class="section-title" style="margin: 0;">Кэширование статистики</p>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--txt2); line-height: 1.6;">
+                <code>CachedStatsServiceProxy</code> оборачивает <code>RealStatsService</code> и сохраняет результаты
+                тяжёлых вычислений. При повторных запросах возвращает кэш без обращения к сервису.
+            </p>
+        </div>
+
+    </div>
+</div>
+
+<!-- ── СПИСОК ВСЕХ ЭЛЕМЕНТОВ ── -->
+<div style="margin-top: 2rem;">
+    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--txt); margin-bottom: 1rem;">Все элементы</h2>
+    {% if items %}
+    <div class="grid-2">
+        {% for item in items %}
+        <div class="card" style="display: flex; flex-direction: column; gap: 1rem;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                <h2 style="font-size: 1rem; font-weight: 700; color: var(--txt); line-height: 1.4;">{{ item.get_name() }}</h2>
+                <span class="badge badge-{{ item.get_type() }}">{{ item.get_type() }}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.78rem; color: var(--txt3);">Расписание</span>
+                    <span style="font-size: 0.82rem; color: var(--txt2);">{{ item.schedule }}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.78rem; color: var(--txt3);">Цель</span>
+                    <span style="font-size: 0.82rem; color: var(--txt2);">{{ item.goal_days }} дн.</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 0.78rem; color: var(--txt3);">ID</span>
+                    <span class="badge badge-id">#{{ item.get_id() }}</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+        <span class="empty-icon">◇</span>
+        <strong style="color: var(--txt2);">Нет данных для отображения</strong>
+        <p>Создайте первую привычку на главной странице</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

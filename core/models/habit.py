@@ -1,5 +1,6 @@
 import copy
 from dataclasses import dataclass
+from core.patterns.state import TaskContext, TodoState, InProgressState, DoneState
 from datetime import date
 from typing import Optional
 
@@ -13,6 +14,8 @@ class Habit(BaseItem):
     reminder_time: str
     goal_days: int
     created_date: date
+    completed: bool = False
+    state_name: str = "Todo"
 
     def get_id(self) -> Optional[int]:
         return self.id
@@ -20,8 +23,20 @@ class Habit(BaseItem):
     def get_name(self) -> str:
         return self.name
 
-    def mark_completed(self, complete_date: date) -> None:
-        pass
+    def get_context(self) -> 'TaskContext':
+        from core.patterns.state import TaskContext, TodoState, InProgressState, DoneState
+        ctx = TaskContext()
+        if self.state_name == "InProgress":
+            ctx.set_state(InProgressState())
+        elif self.state_name == "Done":
+            ctx.set_state(DoneState())
+        else:
+            ctx.set_state(TodoState())
+        return ctx
+
+    def mark_completed(self, complete_date=None) -> None:
+        self.completed = True
+        self.state_name = "Done"
 
     def clone(self) -> 'BaseItem':
         cloned_habit = copy.deepcopy(self)

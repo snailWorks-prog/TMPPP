@@ -1,0 +1,344 @@
+{% extends 'base.html' %}
+{% block title %}Мои привычки — Tracker{% endblock %}
+{% block content %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% for category, message in messages %}
+<div class="alert alert-{{ category if category != 'error' else 'danger' }}">
+    {{ message }}
+    <button class="alert-close" type="button">×</button>
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+<div
+    style="margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <h1 style="font-size: 1.75rem; font-weight: 800; line-height: 1.2; color: var(--txt);">Мои привычки</h1>
+        <p style="color: var(--txt3); font-size: 0.875rem; margin-top: 4px; font-family: 'DM Mono', monospace;">
+            {{ habits|length }} элемент{{ 'а' if habits|length in [2,3,4] else ('ов' if habits|length != 1 else '') }}
+        </p>
+    </div>
+
+    <!-- Кнопка Undo — активна только если есть история команд -->
+    <form action="/undo" method="POST">
+        <button type="submit" class="btn btn-outline" {% if history_count==0 %}disabled
+            style="opacity: 0.35; cursor: not-allowed;" {% endif %}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 5H8.5C10.433 5 12 6.567 12 8.5C12 10.433 10.433 12 8.5 12H5" stroke="currentColor"
+                    stroke-width="1.3" stroke-linecap="round" />
+                <path d="M4.5 2.5L2 5L4.5 7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"
+                    stroke-linejoin="round" />
+            </svg>
+            Отменить
+            {% if history_count > 0 %}
+            <span style="background: rgba(200,240,74,0.15); color: var(--accent); font-family: 'DM Mono', monospace;
+                         font-size: 0.7rem; padding: 2px 7px; border-radius: 5px;">{{ history_count }}</span>
+            {% endif %}
+        </button>
+    </form>
+</div>
+
+<div class="layout">
+
+    <!-- ── ФОРМА ── -->
+    <aside>
+        <div class="card" style="position: sticky; top: 72px;">
+            <p class="section-title">Новая привычка</p>
+
+            <form action="/add_habit" method="POST">
+                <div class="form-group">
+                    <label for="name">Название</label>
+                    <input type="text" id="name" name="name" required placeholder="Читать 10 страниц">
+                </div>
+
+                <div class="form-group">
+                    <label for="schedule">Расписание</label>
+                    <select id="schedule" name="schedule" required>
+                        <option value="daily">Ежедневно</option>
+                        <option value="weekly">Еженедельно</option>
+                        <option value="monthly">Ежемесячно</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label for="goal_days">Цель (дней)</label>
+                    <input type="number" id="goal_days" name="goal_days" required min="1" value="21">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label for="reward">Награда (необязательно)</label>
+                    <input type="text" id="reward" name="reward"
+                           placeholder="Например: чашка кофе">
+                </div>
+
+                <button type="submit" class="btn btn-primary">Добавить</button>
+            </form>
+
+            <hr>
+
+            <!-- Статус CommandHistory -->
+            <div style="background: var(--bg3); border-radius: var(--radius); padding: 12px 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                    <p
+                        style="font-size: 0.7rem; color: var(--txt3); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;">
+                        Command History</p>
+                    <span class="badge"
+                        style="background: {% if history_count > 0 %}rgba(200,240,74,0.12){% else %}var(--bg2){% endif %};
+                                               color: {% if history_count > 0 %}var(--accent){% else %}var(--txt3){% endif %};">
+                        {{ history_count }}
+                    </span>
+                </div>
+                <p style="font-size: 0.78rem; color: var(--txt3); line-height: 1.5;">
+                    {% if history_count > 0 %}
+                    Нажмите «Отменить» чтобы откатить последнее действие.
+                    {% else %}
+                    История пуста. Отметьте элемент как выполненный.
+                    {% endif %}
+                </p>
+            </div>
+
+            <hr>
+            <p class="section-title">Загрузить пресет</p>
+            <p style="font-size: 0.78rem; color: var(--txt3); margin-bottom: 1rem; line-height: 1.5;">
+                Abstract Factory: создаёт набор связанных привычек и задач одним действием.
+            </p>
+            <form action="/load_preset" method="POST">
+                <div class="form-group">
+                    <label for="preset_type">Пресет</label>
+                    <select id="preset_type" name="preset_type">
+                        <option value="study">Учёба</option>
+                        <option value="health">Здоровье</option>
+                        <option value="productivity">Продуктивность</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline" style="width: 100%;">
+                    Загрузить пресет
+                </button>
+            </form>
+
+            <hr>
+            <p class="section-title">Новый проект</p>
+            <p style="font-size: 0.78rem; color: var(--txt3); margin-bottom: 1rem; line-height: 1.5;">
+                Composite: группирует привычки в единую иерархию.
+            </p>
+            <form action="/create_project" method="POST">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label for="project_name">Название проекта</label>
+                    <input type="text" id="project_name" name="project_name"
+                           required placeholder="Например: Здоровый месяц">
+                </div>
+                <button type="submit" class="btn btn-outline" style="width: 100%;">
+                    Создать проект
+                </button>
+            </form>
+
+        </div>
+    </aside>
+
+    <!-- ── СПИСОК ── -->
+    <section>
+        {% if habits %}
+        <div class="grid-2">
+            {% for habit in habits %}
+            <div class="card" style="display: flex; flex-direction: column; gap: 1rem;{% if habit.completed %} border-color: rgba(93,232,176,0.4);{% endif %}">
+
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                    <h2 style="font-size: 1rem; font-weight: 700; line-height: 1.4; {% if habit.completed %}text-decoration: line-through; color: var(--txt3);{% else %}color: var(--txt);{% endif %}">{{
+                        habit.get_name() }}</h2>
+                    <span class="badge badge-{{ habit.get_type() }}">{{ habit.get_type() }}</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.78rem; color: var(--txt3);">Расписание</span>
+                        <span style="font-size: 0.82rem; color: var(--txt2);">{{ habit.schedule }}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.78rem; color: var(--txt3);">Цель</span>
+                        <span style="font-size: 0.82rem; color: var(--txt2);">{{ habit.goal_days }} дн.</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.78rem; color: var(--txt3);">ID</span>
+                        <span class="badge badge-id">#{{ habit.get_id() }}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.78rem; color: var(--txt3);">Статус</span>
+                        <span style="font-family: 'DM Mono', monospace; font-size: 0.72rem; padding: 3px 8px;
+                                     border-radius: 5px;
+                                     {% if habit.state_name == 'Todo' %}
+                                         background: rgba(79,168,255,0.1); color: var(--info);
+                                     {% elif habit.state_name == 'InProgress' %}
+                                         background: rgba(200,240,74,0.1); color: var(--accent);
+                                     {% else %}
+                                         background: rgba(93,232,176,0.1); color: var(--accent2);
+                                     {% endif %}">
+                            {{ habit.state_name }}
+                        </span>
+                    </div>
+                </div>
+
+                <div style="height: 3px; background: var(--bg3); border-radius: 2px; overflow: hidden;">
+                    <div style="height: 100%; width: {% if habit.completed %}100%{% else %}40%{% endif %}; background: {% if habit.completed %}var(--accent2){% else %}var(--accent){% endif %}; border-radius: 2px;"></div>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div style="display: flex; gap: 8px; margin-top: auto;">
+
+                    {% if habit.state_name == "Todo" %}
+                    <form action="/advance/{{ habit.get_id() }}" method="POST" style="flex: 1;">
+                        <button type="submit" class="btn btn-outline"
+                                style="width: 100%; font-size: 0.8rem; padding: 8px 12px;
+                                       color: var(--info); border-color: rgba(79,168,255,0.25);">
+                            ▶ Начать
+                        </button>
+                    </form>
+
+                    {% elif habit.state_name == "InProgress" %}
+                    <form action="/complete/{{ habit.get_id() }}" method="POST" style="flex: 1;">
+                        <button type="submit" class="btn btn-outline"
+                                style="width: 100%; font-size: 0.8rem; padding: 8px 12px;
+                                       color: var(--accent); border-color: rgba(200,240,74,0.25);">
+                            ✓ Завершить
+                        </button>
+                    </form>
+
+                    {% else %}
+                    <div style="flex: 1; display: flex; align-items: center; justify-content: center;
+                                font-size: 0.8rem; color: var(--accent2); font-family: 'DM Mono', monospace;">
+                        ✓ Done
+                    </div>
+                    {% endif %}
+
+                    <form action="/clone/{{ habit.get_id() }}" method="POST">
+                        <button type="submit" class="btn btn-outline"
+                                style="padding: 8px 11px;" title="Создать копию (Prototype)">
+                            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="1" y="3.5" width="8" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                                <path d="M4 3.5V2.5C4 1.67 4.67 1 5.5 1H10.5C11.33 1 12 1.67 12 2.5V8C12 8.83 11.33 9.5 10.5 9.5H9.5"
+                                      stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </form>
+
+                    <form action="/delete/{{ habit.get_id() }}" method="POST">
+                        <button type="submit" class="btn btn-outline"
+                                style="padding: 8px 11px; color: var(--danger); border-color: rgba(255,94,108,0.2);"
+                                onclick="return confirm('Удалить «{{ habit.get_name() }}»?')">
+                            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M2 3.5H11M4.5 3.5V2.5C4.5 2 5 1.5 6.5 1.5C8 1.5 8.5 2 8.5 2.5V3.5M5 6V9.5M8 6V9.5M3.5 3.5L4 10.5C4 11 4.5 11.5 5 11.5H8C8.5 11.5 9 11 9 10.5L9.5 3.5"
+                                      stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </form>
+
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <span class="empty-icon">◇</span>
+            <strong style="color: var(--txt2);">Пока нет привычек</strong>
+            <p>Создайте первую привычку через форму слева</p>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if projects %}
+    <section style="margin-top: 2.5rem;">
+        <div style="display: flex; align-items: center;
+                    justify-content: space-between; margin-bottom: 1.25rem;">
+            <div>
+                <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--txt);">Проекты</h2>
+                <p style="color: var(--txt3); font-size: 0.78rem;
+                           font-family: 'DM Mono', monospace; margin-top: 3px;">
+                    {{ projects|length }} проект{{ 'а' if projects|length in [2,3,4] else ('ов' if projects|length != 1 else '') }}
+                </p>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            {% for project in projects %}
+            <div class="card" style="border-color: rgba(79,168,255,0.2);">
+
+                <div style="display: flex; align-items: center;
+                            justify-content: space-between; margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="badge"
+                              style="background: rgba(79,168,255,0.1); color: var(--info);">
+                            project
+                        </span>
+                        <h3 style="font-size: 1rem; font-weight: 700; color: var(--txt);">
+                            {{ project.get_name() }}
+                        </h3>
+                    </div>
+                    <span class="badge badge-id">#{{ project.get_id() }}</span>
+                </div>
+
+                {% if project._children %}
+                <div style="display: flex; flex-direction: column;
+                            gap: 6px; margin-bottom: 1rem;">
+                    {% for child in project._children %}
+                    <div style="display: flex; align-items: center; gap: 8px;
+                                padding: 7px 10px; background: var(--bg3);
+                                border-radius: var(--radius);">
+                        <span style="font-size: 11px;
+                                     color: {% if child.completed %}var(--accent2){% else %}var(--txt3){% endif %};">
+                            {{ '✓' if child.completed else '○' }}
+                        </span>
+                        <span style="font-size: 0.82rem; color: var(--txt2);
+                                     {% if child.completed %}text-decoration: line-through;{% endif %}">
+                            {{ child.get_name() }}
+                        </span>
+                        <span class="badge badge-{{ child.get_type() }}"
+                              style="margin-left: auto; font-size: 0.65rem;">
+                            {{ child.get_type() }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p style="font-size: 0.78rem; color: var(--txt3);
+                           margin-bottom: 1rem;">Нет привычек в проекте</p>
+                {% endif %}
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <form action="/add_to_project" method="POST"
+                          style="display: flex; gap: 6px;">
+                        <input type="hidden" name="project_id"
+                               value="{{ project.get_id() }}">
+                        <select name="item_id" style="flex: 1; font-size: 0.8rem;">
+                            {% for habit in habits %}
+                            <option value="{{ habit.get_id() }}">
+                                {{ habit.get_name() }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-outline"
+                                style="padding: 8px 12px; font-size: 0.8rem;
+                                       white-space: nowrap;">
+                            + Добавить
+                        </button>
+                    </form>
+
+                    <form action="/complete_project/{{ project.get_id() }}"
+                          method="POST">
+                        <button type="submit" class="btn btn-success"
+                                style="width: 100%; font-size: 0.8rem; padding: 8px 12px;">
+                            ✓ Завершить проект
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+</div>
+{% endblock %}
